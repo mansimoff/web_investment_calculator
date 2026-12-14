@@ -2,19 +2,19 @@
 // Расчёт необходимого размера регулярных пополнений
 
 /**
- * Рассчитывает размер пополнения для достижения целевой суммы
- * 
- * Использует формулу аннуитета, решённую относительно PMT:
- * PMT = (FV - PV*(1+r)^n) * r / ((1+r)^n - 1)
- * 
- * Затем корректирует на период пополнений
- * 
+ * Рассчитывает размер пополнения для достижения целевой суммы.
+ *
+ * Использует бинарный поиск по полному симулятору FutureValue, чтобы
+ * корректно учитывать период и реинвестирование дохода.
+ *
  * @param {Object} params
  * @param {number} params.targetAmount - Целевая сумма
  * @param {number} params.startCapital - Стартовый капитал
  * @param {number} params.years - Срок в годах
  * @param {number} params.annualRate - Годовая ставка в процентах
  * @param {string} params.period - Период пополнений
+ * @param {boolean} [params.reinvest=true] - Реинвестировать доход
+ * @param {string} [params.reinvestPeriod='monthly'] - Период реинвестирования
  * @returns {Object} { contribution, finalBalance, totalContributions, totalInterest }
  */
 function calculateContribution(params) {
@@ -23,64 +23,48 @@ function calculateContribution(params) {
         startCapital,
         years,
         annualRate,
-        period
+        period,
+        reinvest = true,
+        reinvestPeriod = 'monthly'
     } = params;
 
-    const monthlyRate = window.FinMath.annualToMonthlyRate(annualRate);
-    const totalMonths = years * 12;
-    const stepMonths = window.FinMath.periodToMonths(period);
-    
-    // Будущая стоимость стартового капитала
-    const fvStartCapital = window.FinMath.futureValueLump(startCapital, monthlyRate, totalMonths);
-    
-    // Если стартовый капитал уже превышает цель
-    if (fvStartCapital >= targetAmount) {
+    const base = { startCapital, years, annualRate, period, reinvest, reinvestPeriod };
+    const valueOf = (contribution) =>
+        window.FutureValue.calculate({ ...base, contribution }).finalBalance;
+
+    // Если даже без пополнений цель достигается
+    const noContribution = window.FutureValue.calculate({ ...base, contribution: 0 });
+    if (noContribution.finalBalance >= targetAmount) {
         return {
             contribution: 0,
             period,
-            finalBalance: window.FinMath.round(fvStartCapital, 2),
+            finalBalance: noContribution.finalBalance,
             totalContributions: 0,
-            totalInterest: window.FinMath.round(fvStartCapital - startCapital, 2)
+            totalInterest: noContribution.totalInterest
         };
     }
-    
-    // Недостающая сумма, которую нужно набрать пополнениями
-    const neededFromContributions = targetAmount - fvStartCapital;
-    
-    // Будущая стоимость 1 рубля, вносимого каждые stepMonths месяцев
-    // Сначала считаем для ежемесячного взноса в 1 рубль
-    const fvOneRublesPerMonth = window.FinMath.futureValueAnnuity(1, monthlyRate, totalMonths);
-    
-    // Теперь считаем, сколько нужно вносить за один период пополнений
-    // Если пополнения ежемесячные — ответ уже есть
-    // Если раз в квартал — нужно в 3 раза больше, но реже
-    let contribution;
-    
-    if (period === 'monthly') {
-        contribution = neededFromContributions / fvOneRublesPerMonth;
-    } else {
-        // Для периода > 1 месяца нужно смоделировать
-        // Создаём массив месяцев, когда будут пополнения
-        let fvContributions = 0;
-        
-        for (let month = stepMonths; month <= totalMonths; month += stepMonths) {
-            const monthsRemaining = totalMonths - month;
-            fvContributions += Math.pow(1 + monthlyRate, monthsRemaining);
-        }
-        
-        contribution = neededFromContributions / fvContributions;
+
+    // Верхняя граница: заведомо достаточное пополнение
+    let high = Math.max(targetAmount, 1);
+    let guard = 0;
+    while (valueOf(high) < targetAmount && guard < 60) {
+        high *= 2;
+        guard++;
     }
-    
-    contribution = window.FinMath.round(contribution, 2);
-    
-    // Проверка через полный расчёт
-    const verifyResult = window.FutureValue.calculate({
-        startCapital,
-        years,
-        annualRate,
-        contribution,
-        period
-    });
+
+    // Бинарный поиск
+    let low = 0;
+    for (let i = 0; i < 100; i++) {
+        const mid = (low + high) / 2;
+        if (valueOf(mid) >= targetAmount) {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+
+    const contribution = window.FinMath.round(high, 2);
+    const verifyResult = window.FutureValue.calculate({ ...base, contribution });
 
     return {
         contribution,

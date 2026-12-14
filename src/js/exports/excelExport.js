@@ -20,6 +20,14 @@
         annually : 'раз в год',
     };
 
+    const REINVEST_PERIOD_LABELS = {
+        daily      : 'каждый день',
+        monthly    : 'раз в месяц',
+        quarterly  : 'раз в квартал',
+        semiannual : 'раз в полгода',
+        annually   : 'раз в год',
+    };
+
     // =========================================================
     // Хелперы для стилей ячеек
     // Стили работают только с xlsx-pro (коммерческая версия),
@@ -65,6 +73,10 @@
             rows.push(['Размер пополнения, руб.', numFmt(data.contribution)]);
         }
         rows.push(['Периодичность пополнений', PERIOD_LABELS[data.period] || data.period]);
+        rows.push(['Реинвестирование', data.reinvest ? 'Включено' : 'Отключено']);
+        if (data.reinvest) {
+            rows.push(['Период реинвестирования', REINVEST_PERIOD_LABELS[data.reinvestPeriod] || data.reinvestPeriod]);
+        }
         if (mode !== 'future-value') {
             rows.push(['Целевая сумма, руб.', numFmt(data.targetAmount)]);
         }

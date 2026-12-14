@@ -15,24 +15,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const pdfBtn         = document.getElementById('export-pdf');
     const excelBtn       = document.getElementById('export-excel');
 
+    // Элементы реинвестирования
+    const reinvestCheckbox     = document.getElementById('reinvest');
+    const reinvestPeriodSelect = document.getElementById('reinvest-period');
+
     // Группы полей
     const groups = {
-        startCapital : document.getElementById('group-start-capital'),
-        years        : document.getElementById('group-years'),
-        rate         : document.getElementById('group-rate'),
-        contribution : document.getElementById('group-contribution'),
-        period       : document.getElementById('group-period'),
-        target       : document.getElementById('group-target'),
+        startCapital   : document.getElementById('group-start-capital'),
+        years          : document.getElementById('group-years'),
+        rate           : document.getElementById('group-rate'),
+        contribution   : document.getElementById('group-contribution'),
+        period         : document.getElementById('group-period'),
+        reinvest       : document.getElementById('group-reinvest'),
+        reinvestPeriod : document.getElementById('group-reinvest-period'),
+        target         : document.getElementById('group-target'),
     };
 
     // Инпуты
     const inputs = {
-        startCapital : document.getElementById('start-capital'),
-        years        : document.getElementById('years'),
-        rate         : document.getElementById('interest-rate'),
-        contribution : document.getElementById('contribution'),
-        period       : document.getElementById('contribution-period'),
-        target       : document.getElementById('target-amount'),
+        startCapital   : document.getElementById('start-capital'),
+        years          : document.getElementById('years'),
+        rate           : document.getElementById('interest-rate'),
+        contribution   : document.getElementById('contribution'),
+        period         : document.getElementById('contribution-period'),
+        reinvest       : document.getElementById('reinvest'),
+        reinvestPeriod : document.getElementById('reinvest-period'),
+        target         : document.getElementById('target-amount'),
+    };
+
+    // Человекочитаемые названия периодов реинвестирования
+    const REINVEST_LABELS = {
+        daily      : 'каждый день',
+        monthly    : 'раз в месяц',
+        quarterly  : 'раз в квартал',
+        semiannual : 'раз в полгода',
+        annually   : 'раз в год',
     };
 
     let lastResult = null;
@@ -74,7 +91,16 @@ document.addEventListener('DOMContentLoaded', () => {
             el.style.display = config.hide.includes(key) ? 'none' : 'block';
         });
 
+        // Период реинвестирования виден только при включённом реинвестировании
+        updateReinvestPeriodVisibility();
+
         clearValidation();
+    }
+
+    function updateReinvestPeriodVisibility() {
+        const el = groups.reinvestPeriod;
+        if (!el) return;
+        el.style.display = reinvestCheckbox.checked ? 'block' : 'none';
     }
 
     // =========================================================
@@ -174,13 +200,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================================
     function getFormData() {
         return {
-            mode        : calcModeSelect.value,
-            startCapital: parseFloat(inputs.startCapital.value) || 0,
-            years       : parseInt(inputs.years.value)          || 0,
-            annualRate  : parseFloat(inputs.rate.value)         || 0,
-            contribution: parseFloat(inputs.contribution.value) || 0,
-            period      : inputs.period.value,
-            targetAmount: parseFloat(inputs.target.value)       || 0,
+            mode          : calcModeSelect.value,
+            startCapital  : parseFloat(inputs.startCapital.value) || 0,
+            years         : parseInt(inputs.years.value)          || 0,
+            annualRate    : parseFloat(inputs.rate.value)         || 0,
+            contribution  : parseFloat(inputs.contribution.value) || 0,
+            period        : inputs.period.value,
+            reinvest      : reinvestCheckbox.checked,
+            reinvestPeriod: reinvestPeriodSelect.value,
+            targetAmount  : parseFloat(inputs.target.value)       || 0,
         };
     }
 
@@ -188,6 +216,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Расчёт
     // =========================================================
     function calculate(data) {
+        // Общие параметры реинвестирования
+        const reinvest       = data.reinvest;
+        const reinvestPeriod = data.reinvestPeriod;
+
         switch (data.mode) {
             case 'future-value':
                 return { type: 'future-value', ...window.FutureValue.calculate({
@@ -196,6 +228,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     annualRate  : data.annualRate,
                     contribution: data.contribution,
                     period      : data.period,
+                    reinvest,
+                    reinvestPeriod,
                 })};
 
             case 'interest-rate':
@@ -205,6 +239,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     years       : data.years,
                     contribution: data.contribution,
                     period      : data.period,
+                    reinvest,
+                    reinvestPeriod,
                 })};
 
             case 'target-years':
@@ -214,6 +250,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     annualRate  : data.annualRate,
                     contribution: data.contribution,
                     period      : data.period,
+                    reinvest,
+                    reinvestPeriod,
                 })};
 
             case 'contribution':
@@ -223,6 +261,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     years       : data.years,
                     annualRate  : data.annualRate,
                     period      : data.period,
+                    reinvest,
+                    reinvestPeriod,
                 })};
 
             case 'starting-capital':
@@ -232,6 +272,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     annualRate  : data.annualRate,
                     contribution: data.contribution,
                     period      : data.period,
+                    reinvest,
+                    reinvestPeriod,
                 })};
 
             default:
@@ -296,6 +338,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (result.type === 'future-value') {
             html += statItem('Годовая ставка', fmtPct(result.annualRate));
+            html += statItem('Реинвестирование', result.reinvest
+                ? (REINVEST_LABELS[result.reinvestPeriod] || result.reinvestPeriod)
+                : 'без реинвестирования');
         }
 
         html += '</div>';
@@ -343,6 +388,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // =========================================================
     form.addEventListener('submit', handleSubmit);
     calcModeSelect.addEventListener('change', updateFieldsVisibility);
+
+    // Автоматический пересчёт при изменении параметров реинвестирования
+    function recalcIfPossible() {
+        if (!lastResult) return;
+        const data = getFormData();
+        if (!validate(data).valid) return;
+        const result = calculate(data);
+        if (!result) return;
+        lastResult = { data, result };
+        displayResults(result);
+    }
+
+    reinvestCheckbox.addEventListener('change', () => {
+        updateReinvestPeriodVisibility();
+        recalcIfPossible();
+    });
+    reinvestPeriodSelect.addEventListener('change', recalcIfPossible);
 
     pdfBtn.addEventListener('click', () => {
         if (!lastResult) return;

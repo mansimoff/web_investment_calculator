@@ -22,6 +22,14 @@
         annually : 'раз в год',
     };
 
+    const REINVEST_PERIOD_LABELS = {
+        daily      : 'каждый день',
+        monthly    : 'раз в месяц',
+        quarterly  : 'раз в квартал',
+        semiannual : 'раз в полгода',
+        annually   : 'раз в год',
+    };
+
     const fmt    = n  => window.FinMath.formatCurrency(n);
     const fmtPct = n  => window.FinMath.formatPercent(n, 2);
     const fmtNum = n  => window.FinMath.formatNumber(n, 0);
@@ -55,6 +63,10 @@
             inputs.push(['Размер пополнения', fmt(data.contribution)]);
         }
         inputs.push(['Периодичность пополнений', PERIOD_LABELS[data.period] || data.period]);
+        inputs.push(['Реинвестирование', data.reinvest ? 'Включено' : 'Отключено']);
+        if (data.reinvest) {
+            inputs.push(['Период реинвестирования', REINVEST_PERIOD_LABELS[data.reinvestPeriod] || data.reinvestPeriod]);
+        }
         if (mode !== 'future-value') {
             inputs.push(['Целевая сумма', fmt(data.targetAmount)]);
         }

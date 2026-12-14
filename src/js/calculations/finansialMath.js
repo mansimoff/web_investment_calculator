@@ -132,6 +132,22 @@ function periodToMonths(period) {
     }
 }
 
+/**
+ * Количество периодов реинвестирования (капитализации) в году
+ * @param {string} reinvestPeriod - 'daily', 'monthly', 'quarterly', 'semiannual', 'annually'
+ * @returns {number} Количество периодов капитализации в году
+ */
+function reinvestPeriodToPeriodsPerYear(reinvestPeriod) {
+    switch (reinvestPeriod) {
+        case 'daily':      return 365;
+        case 'monthly':    return 12;
+        case 'quarterly':  return 4;
+        case 'semiannual': return 2;
+        case 'annually':   return 1;
+        default:           return 1;
+    }
+}
+
 // Глобальный объект для доступа из других модулей
 window.FinMath = {
     annualToMonthlyRate,
@@ -143,5 +159,6 @@ window.FinMath = {
     formatCurrency,
     formatPercent,
     formatNumber,
-    periodToMonths
+    periodToMonths,
+    reinvestPeriodToPeriodsPerYear
 };

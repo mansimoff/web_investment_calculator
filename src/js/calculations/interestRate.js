@@ -21,18 +21,27 @@ function calculateRequiredRate(params) {
         startCapital,
         years,
         contribution,
-        period
+        period,
+        reinvest = true,
+        reinvestPeriod = 'monthly'
     } = params;
 
-    // Проверка: можно ли достичь цели вообще без процентов
-    const totalPossibleContributions = years * 12 / window.FinMath.periodToMonths(period) * contribution;
-    const maxWithoutInterest = startCapital + totalPossibleContributions;
-    
-    if (targetAmount <= maxWithoutInterest) {
+    // Проверка: можно ли достичь цели вообще без процентов (ставка 0%)
+    const zeroRate = window.FutureValue.calculate({
+        startCapital,
+        years,
+        annualRate: 0,
+        contribution,
+        period,
+        reinvest,
+        reinvestPeriod
+    });
+
+    if (targetAmount <= zeroRate.finalBalance) {
         return {
             annualRate: 0,
-            finalBalance: maxWithoutInterest,
-            exactMatch: targetAmount <= maxWithoutInterest
+            finalBalance: zeroRate.finalBalance,
+            exactMatch: true
         };
     }
 
@@ -50,7 +59,9 @@ function calculateRequiredRate(params) {
             years,
             annualRate: mid,
             contribution,
-            period
+            period,
+            reinvest,
+            reinvestPeriod
         });
         
         if (Math.abs(result.finalBalance - targetAmount) < 0.01) {
